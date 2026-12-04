@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hydra Sextant — G0935</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Main Menu Screen -->
+  <section class="menu-screen" id="menuScreen" aria-label="Main Menu">
+    <canvas id="menuCanvas" width="1280" height="720" aria-hidden="true"></canvas>
+    <div class="menu-mist" aria-hidden="true"></div>
+    <div class="menu-card">
+      <span class="corner-ornament tl" aria-hidden="true"></span>
+      <span class="corner-ornament tr" aria-hidden="true"></span>
+      <span class="corner-ornament bl" aria-hidden="true"></span>
+      <span class="corner-ornament br" aria-hidden="true"></span>
+      <div class="menu-emblem" aria-hidden="true">✧</div>
+      <p class="menu-kicker">G0935 · CELESTIAL AQUEDUCT PUZZLE</p>
+      <h1 class="menu-title">HYDRA SEXTANT</h1>
+      <p class="menu-subtitle">CHART THE FORGOTTEN DELTA</p>
+      <p class="menu-desc">
+        Rotate ancient brass mirrors, navigate drifting silt shoals, and align the bioluminescent waterways across the ruined delta.
+      </p>
+      <div class="menu-actions">
+        <button id="playBtn" class="primary menu-play-btn">▶ PLAY</button>
+        <div class="menu-sub-actions">
+          <button id="menuLevel1Btn" class="secondary">Level 1: First Alignment</button>
+          <button id="menuLevel2Btn" class="secondary">Level 2: Twin Delta</button>
+        </div>
+        <button id="menuAudioBtn" class="ghost">🔊 Sound: ON</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Active Gameplay Shell (Single-Screen 1280x720 Target) -->
+  <main class="game-shell" id="gameShell" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✧</span>
+        <div>
+          <h1>HYDRA SEXTANT</h1>
+          <p id="chapterSubtitle">THE BRAIDED DELTA</p>
+        </div>
+      </div>
+      <div class="level-pill" id="levelLabel">LEVEL 01 · THE FIRST ALIGNMENT</div>
+      <div class="timer-wrap" aria-live="polite">
+        <span class="timer-caption">TIME REMAINING</span>
+        <strong id="timer">02:00</strong>
+      </div>
+    </header>
+
+    <section class="hud-row">
+      <div class="objective">
+        <span class="eyebrow">OBJECTIVE</span>
+        <strong id="objectiveText">Fill Chute A to 100% by guiding water through a safe route.</strong>
+        <span id="statusText" class="status-text">Rotate the brass mirrors to chart a safe lane.</span>
+      </div>
+      <div class="meters" id="meters"></div>
+    </section>
+
+    <section class="board-frame">
+      <span class="corner-ornament tl" aria-hidden="true"></span>
+      <span class="corner-ornament tr" aria-hidden="true"></span>
+      <span class="corner-ornament bl" aria-hidden="true"></span>
+      <span class="corner-ornament br" aria-hidden="true"></span>
+      <div class="board-topline">
+        <span>✦ AQUEDUCT ARRAY ✦</span>
+        <span class="legend">
+          <i class="legend-water"></i> ACTIVE CURRENT
+          <i class="legend-gold"></i> BRASS NODE
+          <i class="legend-silt"></i> SHOAL / GATE
+        </span>
+      </div>
+      <div class="canvas-stage">
+        <canvas id="gameCanvas" width="900" height="500" aria-label="Hydra Sextant 9 by 9 aqueduct puzzle board"></canvas>
+      </div>
+      <div class="board-bottomline">
+        <span id="hintText">Rotate the brass mirrors to chart a safe lane. Guide the current to the receiving basin.</span>
+        <span id="routeBadge" class="route-badge">STANDBY</span>
+      </div>
+    </section>
+
+    <footer class="controls">
+      <div class="control-hint">
+        <span><kbd>CLICK</kbd> / <kbd>1-3</kbd> ROTATE MIRROR</span>
+        <span id="splitterHint" hidden><kbd>SPACE</kbd> TOGGLE SLUICE</span>
+        <span><kbd>R</kbd> RESTART</span>
+        <span><kbd>P</kbd> PAUSE</span>
+      </div>
+      <div class="button-row">
+        <button id="audioBtn" class="secondary" title="Toggle Sound">🔊 Sound</button>
+        <button id="rotateSelectedBtn" class="secondary" title="Rotate selected mirror (Enter)">↻ Rotate</button>
+        <button id="splitterBtn" class="secondary" hidden title="Toggle Sluice (Space)">⇄ Sluice</button>
+        <button id="restartBtn" class="secondary">⟲ Restart</button>
+        <button id="pauseBtn" class="secondary">Ⅱ Pause</button>
+        <button id="menuBtn" class="ghost">☰ Menu</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Modal Overlay (Pause / Victory / Failure) -->
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal">
+      <div class="modal-emblem" id="modalEmblem" aria-hidden="true">✧</div>
+      <p class="modal-kicker" id="modalKicker">DELTA CHARTED</p>
+      <h2 id="modalTitle">The current is restored.</h2>
+      <p id="modalText">Your alignment has awakened the aqueduct.</p>
+      <div class="modal-actions" id="modalActions">
+        <button id="modalPrimaryBtn" class="primary">Continue</button>
+        <button id="modalSecondaryBtn" class="secondary" hidden>Replay</button>
+        <button id="modalMenuBtn" class="ghost">Return to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
