@@ -278,7 +278,8 @@ const state = {
     vy: -2 + (i % 3) * 1.5,
     alpha: 0.12 + (i % 4) * 0.06
   })),
-  pulse: 0
+  pulse: 0,
+  flowTime: 0
 };
 
 const $ = (id) => document.getElementById(id);
@@ -369,6 +370,7 @@ function startLevel(levelNum) {
   state.completedB = false;
   state.sparkleTimer = 0;
   state.gatePulseTimer = 0;
+  state.flowTime = 0;
 
   state.mirrors = cfg.mirrors.map((m) => ({
     ...m,
@@ -722,6 +724,8 @@ function update(dt) {
   });
 
   if (state.screen !== 'playing' || state.paused || state.ended) return;
+
+  state.flowTime += dt;
 
   // Countdown timer
   state.time -= dt;
@@ -1343,7 +1347,7 @@ function drawFlow() {
     ctx.globalAlpha = 0.55;
     ctx.lineWidth = 2.2;
     ctx.setLineDash([10, 14]);
-    ctx.lineDashOffset = -(performance.now() / 22) % 24;
+    ctx.lineDashOffset = -(state.flowTime * 45.45) % 24;
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -1351,7 +1355,7 @@ function drawFlow() {
 
   // Animated current particles & directional chevrons along unobstructed segments
   if (!blocked) {
-    const t = performance.now() / 550;
+    const t = state.flowTime / 0.55;
     for (let i = 0; i < state.path.length - 1; i++) {
       const a = gridToScreen(state.path[i]);
       const b = gridToScreen(state.path[i + 1]);
@@ -1714,7 +1718,7 @@ function drawChute(chute) {
 
   // Small cyan inlet particles when water is actively entering
   if (isReceiving && !isComplete) {
-    const t = performance.now() / 350;
+    const t = state.flowTime / 0.35;
     for (let i = 0; i < 3; i++) {
       const f = (t + i * 0.33) % 1;
       ctx.fillStyle = '#E8FFFF';
