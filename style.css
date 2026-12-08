@@ -12,7 +12,7 @@
   --stone: #c9b99a;
   --silt: #7a6855;
   --amber: #e6a95a;
-  --muted: #8fb0bc;
+  --muted: #a1c2ce;
   --line: rgba(212, 175, 55, 0.3);
 }
 
@@ -83,6 +83,8 @@ body {
   position: relative;
   z-index: 2;
   width: min(560px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   text-align: center;
   padding: clamp(28px, 3.4vw, 44px) clamp(24px, 3.2vw, 40px);
   border-radius: 18px;
@@ -368,7 +370,7 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 4px 4px;
-  color: #bfa85f;
+  color: #d2bc74;
   font-size: 9px;
   letter-spacing: 1.8px;
   flex-shrink: 0;
@@ -378,7 +380,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #82a3af;
+  color: #9bbbc7;
   letter-spacing: 1px;
 }
 
@@ -426,12 +428,18 @@ body {
   transition: filter 0.2s ease;
 }
 
+#gameCanvas:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(77, 240, 255, 0.3);
+}
+
 .paused #gameCanvas {
   filter: brightness(0.55);
 }
 
 .board-bottomline {
-  color: #88a7b2;
+  color: #a2c1cc;
   letter-spacing: 0.8px;
 }
 
@@ -469,7 +477,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  color: #93adb6;
+  color: #a7c2cc;
   font-size: 10px;
   letter-spacing: 0.8px;
 }
@@ -515,6 +523,14 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
 button.primary {
   background: linear-gradient(135deg, #c99e2c, #f2d57e 55%, #d4af37);
   color: #0b1e2b;
@@ -553,6 +569,8 @@ button.ghost {
 
 .modal {
   width: min(460px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   text-align: center;
   background: linear-gradient(145deg, #153647, #092330);
   border: 1px solid rgba(212, 175, 55, 0.45);
@@ -717,6 +735,19 @@ button.ghost {
   .modal-actions button {
     min-height: 44px;
     flex: 1 1 130px;
+  }
+}
+
+@media (max-height: 600px) {
+  .game-shell {
+    padding: 6px 12px;
+    gap: 4px;
+  }
+  .topbar {
+    padding: 2px 2px 6px;
+  }
+  .board-topline {
+    display: none;
   }
 }
 

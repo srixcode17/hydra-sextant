@@ -1,0 +1,7 @@
+# Local backup and release staging directories
+_backup_stage0/
+_backup_stage2/
+_backup_stage3/
+_backup_stage4/
+_backup_stage5/
+hydra_sextant_release/

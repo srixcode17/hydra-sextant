@@ -24,12 +24,12 @@
         Rotate ancient brass mirrors, navigate drifting silt shoals, and align the bioluminescent waterways across the ruined delta.
       </p>
       <div class="menu-actions">
-        <button id="playBtn" class="primary menu-play-btn">▶ PLAY</button>
+        <button id="playBtn" type="button" class="primary menu-play-btn">▶ PLAY</button>
         <div class="menu-sub-actions">
-          <button id="menuLevel1Btn" class="secondary">Level 1: First Alignment</button>
-          <button id="menuLevel2Btn" class="secondary">Level 2: Twin Delta</button>
+          <button id="menuLevel1Btn" type="button" class="secondary">Level 1: First Alignment</button>
+          <button id="menuLevel2Btn" type="button" class="secondary">Level 2: Twin Delta</button>
         </div>
-        <button id="menuAudioBtn" class="ghost">🔊 Sound: ON</button>
+        <button id="menuAudioBtn" type="button" class="ghost">🔊 Sound: ON</button>
       </div>
     </div>
   </section>
@@ -55,9 +55,9 @@
       <div class="objective">
         <span class="eyebrow">OBJECTIVE</span>
         <strong id="objectiveText">Fill Chute A to 100% by guiding water through a safe route.</strong>
-        <span id="statusText" class="status-text">Rotate the brass mirrors to chart a safe lane.</span>
+        <span id="statusText" class="status-text" aria-live="polite">Rotate the brass mirrors to chart a safe lane.</span>
       </div>
-      <div class="meters" id="meters"></div>
+      <div class="meters" id="meters" aria-label="Chute fill progress"></div>
     </section>
 
     <section class="board-frame">
@@ -74,7 +74,7 @@
         </span>
       </div>
       <div class="canvas-stage">
-        <canvas id="gameCanvas" width="900" height="500" aria-label="Hydra Sextant 9 by 9 aqueduct puzzle board"></canvas>
+        <canvas id="gameCanvas" width="900" height="500" tabindex="0" aria-label="Hydra Sextant 9 by 9 aqueduct puzzle board. Use Arrow keys to select a mirror, Enter or E to rotate, and Space to toggle the sluice."></canvas>
       </div>
       <div class="board-bottomline">
         <span id="hintText">Rotate the brass mirrors to chart a safe lane. Guide the current to the receiving basin.</span>
@@ -90,12 +90,12 @@
         <span><kbd>P</kbd> PAUSE</span>
       </div>
       <div class="button-row">
-        <button id="audioBtn" class="secondary" title="Toggle Sound">🔊 Sound</button>
-        <button id="rotateSelectedBtn" class="secondary" title="Rotate selected mirror (Enter)">↻ Rotate</button>
-        <button id="splitterBtn" class="secondary" hidden title="Toggle Sluice (Space)">⇄ Sluice</button>
-        <button id="restartBtn" class="secondary">⟲ Restart</button>
-        <button id="pauseBtn" class="secondary">Ⅱ Pause</button>
-        <button id="menuBtn" class="ghost">☰ Menu</button>
+        <button id="audioBtn" type="button" class="secondary" title="Toggle Sound">🔊 Sound</button>
+        <button id="rotateSelectedBtn" type="button" class="secondary" title="Rotate selected mirror (Enter)">↻ Rotate</button>
+        <button id="splitterBtn" type="button" class="secondary" hidden title="Toggle Sluice (Space)">⇄ Sluice</button>
+        <button id="restartBtn" type="button" class="secondary" title="Restart level (R)">⟲ Restart</button>
+        <button id="pauseBtn" type="button" class="secondary" title="Pause or resume (P)">Ⅱ Pause</button>
+        <button id="menuBtn" type="button" class="ghost" title="Return to main menu">☰ Menu</button>
       </div>
     </footer>
   </main>
@@ -108,9 +108,9 @@
       <h2 id="modalTitle">The current is restored.</h2>
       <p id="modalText">Your alignment has awakened the aqueduct.</p>
       <div class="modal-actions" id="modalActions">
-        <button id="modalPrimaryBtn" class="primary">Continue</button>
-        <button id="modalSecondaryBtn" class="secondary" hidden>Replay</button>
-        <button id="modalMenuBtn" class="ghost">Return to Menu</button>
+        <button id="modalPrimaryBtn" type="button" class="primary">Continue</button>
+        <button id="modalSecondaryBtn" type="button" class="secondary" hidden>Replay</button>
+        <button id="modalMenuBtn" type="button" class="ghost">Return to Menu</button>
       </div>
     </div>
   </div>

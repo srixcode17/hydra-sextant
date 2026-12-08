@@ -6,9 +6,9 @@
 // ============================================================================
 
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas ? canvas.getContext('2d') : null;
 const menuCanvas = document.getElementById('menuCanvas');
-const menuCtx = menuCanvas.getContext('2d');
+const menuCtx = menuCanvas ? menuCanvas.getContext('2d') : null;
 
 const LOGICAL_W = 900;
 const LOGICAL_H = 500;
@@ -17,11 +17,37 @@ const MENU_H = 720;
 let canvasDPR = 1;
 
 function syncCanvasDPR() {
+  if (!canvas || !menuCanvas) return;
   canvasDPR = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(LOGICAL_W * canvasDPR);
-  canvas.height = Math.round(LOGICAL_H * canvasDPR);
-  menuCanvas.width = Math.round(MENU_W * canvasDPR);
-  menuCanvas.height = Math.round(MENU_H * canvasDPR);
+  const nextW = Math.round(LOGICAL_W * canvasDPR);
+  const nextH = Math.round(LOGICAL_H * canvasDPR);
+  if (canvas.width !== nextW || canvas.height !== nextH) {
+    canvas.width = nextW;
+    canvas.height = nextH;
+  }
+  const nextMenuW = Math.round(MENU_W * canvasDPR);
+  const nextMenuH = Math.round(MENU_H * canvasDPR);
+  if (menuCanvas.width !== nextMenuW || menuCanvas.height !== nextMenuH) {
+    menuCanvas.width = nextMenuW;
+    menuCanvas.height = nextMenuH;
+  }
+}
+
+let dprMediaQuery = null;
+function watchDPRChanges() {
+  if (!window.matchMedia) return;
+  if (dprMediaQuery && dprMediaQuery.removeEventListener) {
+    dprMediaQuery.removeEventListener('change', onDPRChange);
+  }
+  dprMediaQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  if (dprMediaQuery.addEventListener) {
+    dprMediaQuery.addEventListener('change', onDPRChange, { once: true });
+  }
+}
+
+function onDPRChange() {
+  syncCanvasDPR();
+  watchDPRChanges();
 }
 
 const GRID = 9;
@@ -42,12 +68,23 @@ const COLORS = {
   amber: '#E6A95A'
 };
 
-const REDUCED_MOTION =
-  typeof window !== 'undefined' &&
-  window.matchMedia &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotionQuery =
+  typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+let REDUCED_MOTION = Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+if (reducedMotionQuery && reducedMotionQuery.addEventListener) {
+  reducedMotionQuery.addEventListener('change', (e) => {
+    REDUCED_MOTION = e.matches;
+    if (REDUCED_MOTION) {
+      state.particles = [];
+      state.ripples = [];
+    }
+  });
+}
 
 const MAX_PARTICLES = 120;
+const MAX_RIPPLES = 24;
 const PARTICLE_STYLES = {
   water: { fill: '#4DF0FF', core: '#E8FFFF' },
   gold: { fill: '#D4AF37', core: '#FFF3B8' },
@@ -168,16 +205,45 @@ const LEVELS = {
 // ============================================================================
 // PROCEDURAL WEB AUDIO ENGINE (Zero external audio dependencies)
 // ============================================================================
+const AUDIO_STORAGE_KEY = 'hydra_sextant_muted';
+
+function readMutedPreference() {
+  try {
+    return window.localStorage && window.localStorage.getItem(AUDIO_STORAGE_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+function writeMutedPreference(muted) {
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem(AUDIO_STORAGE_KEY, muted ? '1' : '0');
+    }
+  } catch (_) {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
 const AudioEngine = {
   ctx: null,
-  enabled: true,
+  enabled: !readMutedPreference(),
   lastFlowSound: 0,
 
   ensure() {
     if (!this.enabled) return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+    }
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (AC) {
+        try {
+          this.ctx = new AC();
+        } catch (_) {
+          return null;
+        }
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -277,10 +343,26 @@ const state = {
     vy: -2 + (i % 3) * 1.5,
     alpha: 0.12 + (i % 4) * 0.06
   })),
-  pulse: 0
+  pulse: 0,
+  flowTime: 0
 };
 
 const $ = (id) => document.getElementById(id);
+
+function setText(id, text) {
+  const el = $(id);
+  if (el) el.textContent = text;
+}
+
+function setHidden(id, hidden) {
+  const el = $(id);
+  if (el) el.hidden = hidden;
+}
+
+function onClick(id, handler) {
+  const el = $(id);
+  if (el) el.onclick = handler;
+}
 
 // ============================================================================
 // GRID & COORDINATE HELPERS
@@ -322,17 +404,43 @@ function targetMirrorAngle(orientation) {
 // ============================================================================
 // LEVEL INITIALIZATION & SCREEN MANAGEMENT
 // ============================================================================
+let activePointerStart = null;
+let lastFocusedBeforeModal = null;
+
+function setBoardControlsDisabled(disabled) {
+  ['rotateSelectedBtn', 'splitterBtn', 'pauseBtn'].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = disabled;
+  });
+}
+
+function resetTransientInteraction() {
+  activePointerStart = null;
+  state.hoveredMirrorIdx = -1;
+  state.hoveredSplitter = false;
+  if (canvas) canvas.style.cursor = 'crosshair';
+}
+
 function showMenu() {
+  const wasPlaying = state.screen === 'playing';
   state.screen = 'menu';
   state.paused = false;
-  $('menuScreen').hidden = false;
-  $('gameShell').hidden = true;
-  $('overlay').hidden = true;
+  state.ended = false;
+  lastFocusedBeforeModal = null;
+  resetTransientInteraction();
+  setHidden('menuScreen', false);
+  setHidden('gameShell', true);
+  setHidden('overlay', true);
   document.body.classList.remove('paused');
+  if (wasPlaying) {
+    const playBtn = $('playBtn');
+    if (playBtn) playBtn.focus();
+  }
 }
 
 function startLevel(levelNum) {
   const cfg = LEVELS[levelNum];
+  if (!cfg) return;
   state.screen = 'playing';
   state.level = levelNum;
   state.time = cfg.timeLimit;
@@ -343,15 +451,15 @@ function startLevel(levelNum) {
   state.splitSide = 'left';
   state.splitAngle = 0;
   state.selectedMirrorIdx = 0;
-  state.hoveredMirrorIdx = -1;
-  state.hoveredSplitter = false;
+  resetTransientInteraction();
   state.wasBlocked = false;
   state.particles = [];
   state.ripples = [];
   state.completedA = false;
   state.completedB = false;
   state.sparkleTimer = 0;
-  state.gatePulseTimer = 0;
+  state.gatePulseTimer = 0.85;
+  state.flowTime = 0;
 
   state.mirrors = cfg.mirrors.map((m) => ({
     ...m,
@@ -364,25 +472,31 @@ function startLevel(levelNum) {
   state.floodgates = cfg.floodgates.map((g) => ({ ...g, hit: false }));
   state.chutes = cfg.chutes.map((c) => ({ ...c }));
 
-  $('menuScreen').hidden = true;
-  $('gameShell').hidden = false;
-  $('overlay').hidden = true;
+  setHidden('menuScreen', true);
+  setHidden('gameShell', false);
+  setHidden('overlay', true);
   document.body.classList.remove('paused');
 
-  $('chapterSubtitle').textContent = cfg.chapter;
-  $('levelLabel').textContent = cfg.pill;
-  $('objectiveText').textContent = cfg.objective;
-  $('hintText').textContent = cfg.hint;
-  $('pauseBtn').textContent = 'Ⅱ Pause';
+  setText('chapterSubtitle', cfg.chapter);
+  setText('levelLabel', cfg.pill);
+  setText('objectiveText', cfg.objective);
+  setText('hintText', cfg.hint);
+  setText('pauseBtn', 'Ⅱ Pause');
+  const pauseBtn = $('pauseBtn');
+  if (pauseBtn) pauseBtn.setAttribute('aria-pressed', 'false');
+  setBoardControlsDisabled(false);
 
   const hasSplitter = Boolean(cfg.splitter);
-  $('splitterHint').hidden = !hasSplitter;
-  $('splitterBtn').hidden = !hasSplitter;
+  setHidden('splitterHint', !hasSplitter);
+  setHidden('splitterBtn', !hasSplitter);
 
-  $('meters').innerHTML =
-    levelNum === 1
-      ? meterHTML('CHUTE A', 'fillA')
-      : meterHTML('CHUTE A', 'fillA') + meterHTML('CHUTE B', 'fillB');
+  const metersEl = $('meters');
+  if (metersEl) {
+    metersEl.innerHTML =
+      levelNum === 1
+        ? meterHTML('CHUTE A', 'fillA')
+        : meterHTML('CHUTE A', 'fillA') + meterHTML('CHUTE B', 'fillB');
+  }
 
   traceRoute();
   updateHUD();
@@ -395,7 +509,7 @@ function meterHTML(name, key) {
         <span>${name}</span>
         <b id="${key}Value">0%</b>
       </div>
-      <div class="meter-track">
+      <div class="meter-track" id="${key}Track" role="progressbar" aria-label="${name} fill" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="meter-fill" id="${key}Bar"></div>
       </div>
     </div>
@@ -523,8 +637,11 @@ function toggleSplitter() {
 function togglePause() {
   if (state.screen !== 'playing' || state.ended) return;
   state.paused = !state.paused;
+  resetTransientInteraction();
   document.body.classList.toggle('paused', state.paused);
-  $('pauseBtn').textContent = state.paused ? '▶ Resume' : 'Ⅱ Pause';
+  setText('pauseBtn', state.paused ? '▶ Resume' : 'Ⅱ Pause');
+  const pauseBtn = $('pauseBtn');
+  if (pauseBtn) pauseBtn.setAttribute('aria-pressed', String(state.paused));
 
   if (state.paused) {
     showModal({
@@ -538,7 +655,13 @@ function togglePause() {
       secondaryAction: restartLevel
     });
   } else {
-    $('overlay').hidden = true;
+    setHidden('overlay', true);
+    if (lastFocusedBeforeModal && lastFocusedBeforeModal.isConnected) {
+      lastFocusedBeforeModal.focus();
+    } else if (pauseBtn) {
+      pauseBtn.focus();
+    }
+    lastFocusedBeforeModal = null;
   }
 }
 
@@ -555,6 +678,8 @@ function formatTime(seconds) {
 
 function triggerWin() {
   state.ended = true;
+  resetTransientInteraction();
+  setBoardControlsDisabled(true);
   AudioEngine.playVictory();
   const isL1 = state.level === 1;
   const timeLeft = formatTime(state.time);
@@ -578,6 +703,8 @@ function triggerWin() {
 
 function triggerLose() {
   state.ended = true;
+  resetTransientInteraction();
+  setBoardControlsDisabled(true);
   AudioEngine.playFailure();
   const progress = state.level === 1
     ? `Chute A reached ${Math.round(state.fillA)}%.`
@@ -595,27 +722,36 @@ function triggerLose() {
 }
 
 function showModal({ emblem, kicker, title, text, primaryText, primaryAction, secondaryText, secondaryAction }) {
-  $('modalEmblem').textContent = emblem;
-  $('modalKicker').textContent = kicker;
-  $('modalTitle').textContent = title;
-  $('modalText').textContent = text;
+  const overlayEl = $('overlay');
+  if (overlayEl && overlayEl.hidden) {
+    lastFocusedBeforeModal = document.activeElement;
+  }
+  setText('modalEmblem', emblem);
+  setText('modalKicker', kicker);
+  setText('modalTitle', title);
+  setText('modalText', text);
 
   const primaryBtn = $('modalPrimaryBtn');
-  primaryBtn.textContent = primaryText;
-  primaryBtn.onclick = primaryAction;
-
-  const secondaryBtn = $('modalSecondaryBtn');
-  if (secondaryText) {
-    secondaryBtn.hidden = false;
-    secondaryBtn.textContent = secondaryText;
-    secondaryBtn.onclick = secondaryAction;
-  } else {
-    secondaryBtn.hidden = true;
+  if (primaryBtn) {
+    primaryBtn.textContent = primaryText;
+    primaryBtn.onclick = primaryAction;
   }
 
-  $('modalMenuBtn').onclick = showMenu;
-  $('overlay').hidden = false;
-  primaryBtn.focus();
+  const secondaryBtn = $('modalSecondaryBtn');
+  if (secondaryBtn) {
+    if (secondaryText) {
+      secondaryBtn.hidden = false;
+      secondaryBtn.textContent = secondaryText;
+      secondaryBtn.onclick = secondaryAction;
+    } else {
+      secondaryBtn.hidden = true;
+      secondaryBtn.onclick = null;
+    }
+  }
+
+  onClick('modalMenuBtn', showMenu);
+  setHidden('overlay', false);
+  if (primaryBtn) primaryBtn.focus();
 }
 
 // ============================================================================
@@ -623,30 +759,45 @@ function showModal({ emblem, kicker, title, text, primaryText, primaryAction, se
 // ============================================================================
 function updateHUD() {
   const t = Math.max(0, Math.ceil(state.time));
-  $('timer').textContent = formatTime(state.time);
-  $('timer').parentElement.classList.toggle('urgent', t <= 15 && !state.ended);
+  const timerEl = $('timer');
+  if (timerEl) {
+    timerEl.textContent = formatTime(state.time);
+    if (timerEl.parentElement) {
+      timerEl.parentElement.classList.toggle('urgent', t <= 15 && !state.ended);
+    }
+  }
 
   const statusEl = $('statusText');
   const badgeEl = $('routeBadge');
+  if (!statusEl || !badgeEl) return;
 
   if (state.blocked) {
     statusEl.className = 'status-text warning';
     badgeEl.className = 'route-badge disrupted';
     if (state.blockReason === 'floodgate') {
-      statusEl.textContent = 'FLOODGATE BLOCKED — Rotate a mirror to chart around the silted gate.';
+      statusEl.textContent = state.level === 2
+        ? 'FLOODGATE BLOCKED — Rotate a mirror or toggle the sluice to bypass the silted gate.'
+        : 'FLOODGATE BLOCKED — Rotate a mirror to chart around the silted gate.';
       badgeEl.textContent = 'GATE BLOCKED';
     } else if (state.blockReason === 'loop') {
       statusEl.textContent = 'CURRENT LOOP DETECTED — Realign mirrors to open an exit.';
       badgeEl.textContent = 'LOOPED';
     } else {
-      statusEl.textContent = 'CURRENT DISRUPTED — Moving shoal intersecting the waterway.';
+      statusEl.textContent = 'CURRENT DISRUPTED — Moving shoal intersecting the lane; wait for it to pass or reroute.';
       badgeEl.textContent = 'CURRENT DISRUPTED';
     }
   } else if (state.target) {
     statusEl.className = 'status-text active';
     badgeEl.className = 'route-badge flowing';
-    statusEl.textContent = `Current flowing cleanly into Chute ${state.target}.`;
-    badgeEl.textContent = `CHUTE ${state.target} ACTIVE`;
+    const targetFill = state.target === 'A' ? state.fillA : state.fillB;
+    if (state.level === 2 && targetFill >= 100) {
+      const other = state.target === 'A' ? 'B' : 'A';
+      statusEl.textContent = `Chute ${state.target} is full (100%) — toggle the sluice (Space) to fill Chute ${other}.`;
+      badgeEl.textContent = `CHUTE ${state.target} FULL`;
+    } else {
+      statusEl.textContent = `Current flowing cleanly into Chute ${state.target}.`;
+      badgeEl.textContent = `CHUTE ${state.target} ACTIVE`;
+    }
   } else if (state.blockReason === 'bounds') {
     statusEl.className = 'status-text';
     badgeEl.className = 'route-badge';
@@ -665,9 +816,12 @@ function updateHUD() {
     const valEl = $(`${key}Value`);
     const barEl = $(`${key}Bar`);
     const cardEl = $(`${key}Card`);
+    const trackEl = $(`${key}Track`);
     if (!valEl || !barEl || !cardEl) return;
-    valEl.textContent = `${Math.round(value)}%`;
+    const rounded = Math.round(value);
+    valEl.textContent = `${rounded}%`;
     barEl.style.width = `${value}%`;
+    if (trackEl) trackEl.setAttribute('aria-valuenow', String(rounded));
     cardEl.classList.toggle('active-flow', isFlowing && value < 100);
     cardEl.classList.toggle('complete', value >= 100);
   };
@@ -676,21 +830,49 @@ function updateHUD() {
   if (state.level === 2) {
     updateMeter('fillB', state.fillB, !state.blocked && state.target === 'B');
   }
+
+  const selMirror = state.mirrors[state.selectedMirrorIdx];
+  const rotateBtn = $('rotateSelectedBtn');
+  if (rotateBtn && selMirror) {
+    const glyph = selMirror.orientation === 'slash' ? '/' : '\\';
+    rotateBtn.textContent = `↻ Rotate ${selMirror.label}`;
+    rotateBtn.setAttribute(
+      'aria-label',
+      `Rotate selected mirror ${selMirror.label} (${glyph})`
+    );
+  }
+
+  const splitterBtn = $('splitterBtn');
+  if (splitterBtn && !splitterBtn.hidden) {
+    const sideLabel = state.splitSide === 'left' ? 'L' : 'R';
+    splitterBtn.textContent = `⇄ Sluice: ${sideLabel}`;
+    splitterBtn.setAttribute('aria-pressed', String(state.splitSide === 'right'));
+    splitterBtn.setAttribute(
+      'aria-label',
+      `Toggle central sluice (currently ${state.splitSide.toUpperCase()})`
+    );
+  }
 }
 
 // ============================================================================
 // UPDATE LOOP (Delta-time driven)
 // ============================================================================
 function update(dt) {
-  state.pulse += dt * 2.2;
+  if (!REDUCED_MOTION) {
+    state.pulse += dt * 2.2;
 
-  // Ambient dust motes always drift gently
-  state.dustMotes.forEach((m) => {
-    m.x = (m.x + m.vx * dt) % LOGICAL_W;
-    m.y = (m.y + m.vy * dt + LOGICAL_H) % LOGICAL_H;
-  });
+    // Ambient dust motes always drift gently
+    state.dustMotes.forEach((m) => {
+      m.x = (m.x + m.vx * dt) % LOGICAL_W;
+      m.y = (m.y + m.vy * dt + LOGICAL_H) % LOGICAL_H;
+    });
+  }
 
   if (state.screen !== 'playing' || state.paused || state.ended) return;
+
+  if (!REDUCED_MOTION) {
+    state.flowTime += dt;
+  }
 
   // Countdown timer
   state.time -= dt;
@@ -704,21 +886,26 @@ function update(dt) {
   // Smooth mirror rotation & click flash decay
   state.mirrors.forEach((m) => {
     const target = targetMirrorAngle(m.orientation);
-    const diff = target - m.angle;
-    m.angle += diff * Math.min(1, dt * 16);
-    if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 2.8);
+    if (REDUCED_MOTION) {
+      m.angle = target;
+      m.flash = 0;
+    } else {
+      const diff = target - m.angle;
+      m.angle += diff * Math.min(1, dt * 16);
+      if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 2.8);
+    }
   });
 
   // Smooth sluice vane rotation
   const targetSplit = state.splitSide === 'left' ? 0 : Math.PI;
-  state.splitAngle += (targetSplit - state.splitAngle) * Math.min(1, dt * 14);
+  if (REDUCED_MOTION) {
+    state.splitAngle = targetSplit;
+  } else {
+    state.splitAngle += (targetSplit - state.splitAngle) * Math.min(1, dt * 14);
+  }
 
   // Expanding ripples & lightweight particles
-  state.ripples = state.ripples.filter((r) => {
-    r.r += (r.maxR - r.r) * dt * 6;
-    r.alpha -= dt * 1.4;
-    return r.alpha > 0.02;
-  });
+  updateRipples(dt);
   updateParticles(dt);
 
   // Predictable sinusoidal patrol for moving shoals
@@ -784,6 +971,25 @@ function spawnBurst(x, y, count, styles, speedMin = 24, speedMax = 72, life = 0.
   }
 }
 
+function spawnRipple(x, y, r, maxR, alpha, color) {
+  if (REDUCED_MOTION) return;
+  if (state.ripples.length >= MAX_RIPPLES) {
+    state.ripples.shift();
+  }
+  state.ripples.push({ x, y, r, maxR, alpha, color });
+}
+
+function updateRipples(dt) {
+  for (let i = state.ripples.length - 1; i >= 0; i--) {
+    const r = state.ripples[i];
+    r.r += (r.maxR - r.r) * dt * 6;
+    r.alpha -= dt * 1.4;
+    if (r.alpha <= 0.02) {
+      state.ripples.splice(i, 1);
+    }
+  }
+}
+
 function updateParticles(dt) {
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const p = state.particles[i];
@@ -824,14 +1030,14 @@ function drawParticles() {
 
 function onMirrorVisualFeedback(mirror) {
   const c = gridToScreen(mirror);
-  state.ripples.push({ x: c.x, y: c.y, r: 8, maxR: 36, alpha: 0.9, color: COLORS.gold });
-  state.ripples.push({ x: c.x, y: c.y, r: 4, maxR: 26, alpha: 0.75, color: COLORS.cyan });
+  spawnRipple(c.x, c.y, 8, 36, 0.9, COLORS.gold);
+  spawnRipple(c.x, c.y, 4, 26, 0.75, COLORS.cyan);
   spawnBurst(c.x, c.y, 8, ['gold', 'water'], 28, 66, 0.5);
 }
 
 function onSplitterVisualFeedback() {
   const c = gridToScreen(LEVELS[2].splitter);
-  state.ripples.push({ x: c.x, y: c.y, r: 10, maxR: 40, alpha: 0.95, color: COLORS.cyan });
+  spawnRipple(c.x, c.y, 10, 40, 0.95, COLORS.cyan);
   spawnBurst(c.x, c.y, 8, ['water', 'gold'], 26, 68, 0.55);
 }
 
@@ -839,8 +1045,8 @@ function onChuteCompleteVisual(chuteId) {
   const chute = state.chutes.find((ch) => ch.id === chuteId);
   if (!chute) return;
   const c = gridToScreen(chute);
-  state.ripples.push({ x: c.x, y: c.y, r: 10, maxR: 46, alpha: 1, color: COLORS.goldBright });
-  state.ripples.push({ x: c.x, y: c.y, r: 6, maxR: 34, alpha: 0.9, color: COLORS.cyan });
+  spawnRipple(c.x, c.y, 10, 46, 1, COLORS.goldBright);
+  spawnRipple(c.x, c.y, 6, 34, 0.9, COLORS.cyan);
   spawnBurst(c.x, c.y, 16, ['water', 'gold'], 32, 92, 0.85);
 }
 
@@ -882,7 +1088,7 @@ function updateEnvironmentalEffects(dt) {
     if (state.gatePulseTimer >= 0.9) {
       state.gatePulseTimer = 0;
       const dc = gridToScreen(state.disruptCell);
-      state.ripples.push({ x: dc.x, y: dc.y, r: 8, maxR: 30, alpha: 0.75, color: COLORS.amber });
+      spawnRipple(dc.x, dc.y, 8, 30, 0.75, COLORS.amber);
       spawnBurst(dc.x, dc.y, 5, ['sediment'], 16, 40, 0.55);
     }
   } else {
@@ -1312,7 +1518,7 @@ function drawFlow() {
     ctx.globalAlpha = 0.55;
     ctx.lineWidth = 2.2;
     ctx.setLineDash([10, 14]);
-    ctx.lineDashOffset = -(performance.now() / 22) % 24;
+    ctx.lineDashOffset = -(state.flowTime * 45.45) % 24;
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -1320,7 +1526,7 @@ function drawFlow() {
 
   // Animated current particles & directional chevrons along unobstructed segments
   if (!blocked) {
-    const t = performance.now() / 550;
+    const t = state.flowTime / 0.55;
     for (let i = 0; i < state.path.length - 1; i++) {
       const a = gridToScreen(state.path[i]);
       const b = gridToScreen(state.path[i + 1]);
@@ -1341,15 +1547,17 @@ function drawFlow() {
       ctx.stroke();
       ctx.restore();
 
-      for (let k = 0; k < 2; k++) {
-        const f = (t + i * 0.37 + k * 0.5) % 1;
-        ctx.beginPath();
-        ctx.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#ECFFFF';
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = COLORS.cyan;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+      if (!REDUCED_MOTION) {
+        for (let k = 0; k < 2; k++) {
+          const f = (t + i * 0.37 + k * 0.5) % 1;
+          ctx.beginPath();
+          ctx.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ECFFFF';
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = COLORS.cyan;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
       }
     }
   } else if (state.disruptCell) {
@@ -1359,6 +1567,15 @@ function drawFlow() {
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(dc.x, dc.y, 16 + Math.sin(state.pulse * 3) * 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(dc.x - 5, dc.y - 5);
+    ctx.lineTo(dc.x + 5, dc.y + 5);
+    ctx.moveTo(dc.x + 5, dc.y - 5);
+    ctx.lineTo(dc.x - 5, dc.y + 5);
     ctx.stroke();
     ctx.restore();
   }
@@ -1459,6 +1676,15 @@ function drawMirror(m, idx) {
   ctx.beginPath();
   ctx.arc(c.x, c.y, 23, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (isSelected) {
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(244, 220, 139, 0.75)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 26.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 
   // Rotating brass & reflective crystal mirror assembly
@@ -1612,11 +1838,15 @@ function drawFloodgate(g) {
 
   // Pulsing warning outline & lock core when water hits the gate
   if (g.hit) {
+    const pulseAlpha = REDUCED_MOTION ? 0.9 : 0.65 + 0.35 * Math.sin(state.pulse * 4);
+    ctx.save();
+    ctx.globalAlpha = pulseAlpha;
     ctx.strokeStyle = COLORS.amber;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.roundRect(-20, -16, 40, 32, 5);
     ctx.stroke();
+    ctx.restore();
   }
 
   ctx.fillStyle = g.hit ? COLORS.amber : COLORS.goldBright;
@@ -1683,7 +1913,7 @@ function drawChute(chute) {
 
   // Small cyan inlet particles when water is actively entering
   if (isReceiving && !isComplete) {
-    const t = performance.now() / 350;
+    const t = state.flowTime / 0.35;
     for (let i = 0; i < 3; i++) {
       const f = (t + i * 0.33) % 1;
       ctx.fillStyle = '#E8FFFF';
@@ -1708,7 +1938,7 @@ function drawChute(chute) {
   ctx.fillStyle = isComplete ? COLORS.goldBright : '#E1CE8B';
   ctx.font = '600 9px Cinzel, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(chute.name, c.x, c.y + 29);
+  ctx.fillText(`${chute.name} · ${Math.round(fillPct)}%`, c.x, c.y + 29);
 }
 
 function drawHazards() {
@@ -1782,10 +2012,10 @@ function drawDustAndMist() {
 // ============================================================================
 // INPUT HANDLERS (Unified Mouse/Touch Pointer & Full Keyboard Support)
 // ============================================================================
-let activePointerStart = null;
-
 function getCanvasCoords(e) {
+  if (!canvas) return { mx: -1, my: -1 };
   const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { mx: -1, my: -1 };
   return {
     mx: ((e.clientX - rect.left) * LOGICAL_W) / rect.width,
     my: ((e.clientY - rect.top) * LOGICAL_H) / rect.height
@@ -1810,44 +2040,73 @@ function handleBoardActivation(mx, my) {
   }
 }
 
-canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse' || state.screen !== 'playing' || state.paused || state.ended) return;
-  const { mx, my } = getCanvasCoords(e);
-  const g = screenToGrid(mx, my);
-  state.hoveredMirrorIdx = state.mirrors.findIndex((m) => m.x === g.x && m.y === g.y);
+if (canvas) {
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || state.screen !== 'playing' || state.paused || state.ended) return;
+    const { mx, my } = getCanvasCoords(e);
+    const g = screenToGrid(mx, my);
+    state.hoveredMirrorIdx = state.mirrors.findIndex((m) => m.x === g.x && m.y === g.y);
 
-  const cfg = LEVELS[state.level];
-  if (cfg.splitter) {
-    const sp = gridToScreen(cfg.splitter);
-    state.hoveredSplitter = Math.hypot(mx - sp.x, my - sp.y) < 28;
-  } else {
+    const cfg = LEVELS[state.level];
+    if (cfg.splitter) {
+      const sp = gridToScreen(cfg.splitter);
+      state.hoveredSplitter = Math.hypot(mx - sp.x, my - sp.y) < 28;
+    } else {
+      state.hoveredSplitter = false;
+    }
+
+    canvas.style.cursor =
+      state.hoveredMirrorIdx !== -1 || state.hoveredSplitter ? 'pointer' : 'crosshair';
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    state.hoveredMirrorIdx = -1;
     state.hoveredSplitter = false;
-  }
+    canvas.style.cursor = 'crosshair';
+  });
 
-  canvas.style.cursor =
-    state.hoveredMirrorIdx !== -1 || state.hoveredSplitter ? 'pointer' : 'crosshair';
-});
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || state.screen !== 'playing' || state.paused || state.ended) return;
+    activePointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
 
-canvas.addEventListener('pointerdown', (e) => {
-  if (!e.isPrimary || state.screen !== 'playing' || state.paused || state.ended) return;
-  activePointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
-});
+  canvas.addEventListener('pointerup', (e) => {
+    if (!e.isPrimary || !activePointerStart || activePointerStart.id !== e.pointerId) return;
+    const dist = Math.hypot(e.clientX - activePointerStart.x, e.clientY - activePointerStart.y);
+    activePointerStart = null;
+    if (dist > 20 || state.screen !== 'playing' || state.paused || state.ended) return;
+    const { mx, my } = getCanvasCoords(e);
+    handleBoardActivation(mx, my);
+  });
 
-canvas.addEventListener('pointerup', (e) => {
-  if (!e.isPrimary || !activePointerStart || activePointerStart.id !== e.pointerId) return;
-  const dist = Math.hypot(e.clientX - activePointerStart.x, e.clientY - activePointerStart.y);
-  activePointerStart = null;
-  if (dist > 20 || state.screen !== 'playing' || state.paused || state.ended) return;
-  const { mx, my } = getCanvasCoords(e);
-  handleBoardActivation(mx, my);
-});
-
-canvas.addEventListener('pointercancel', () => {
-  activePointerStart = null;
-});
+  canvas.addEventListener('pointercancel', () => {
+    activePointerStart = null;
+  });
+}
 
 window.addEventListener('keydown', (e) => {
   if (state.screen !== 'playing') return;
+
+  const overlayEl = $('overlay');
+  if (overlayEl && !overlayEl.hidden && e.key === 'Tab') {
+    const focusables = Array.from(
+      overlayEl.querySelectorAll('button:not([hidden]):not([disabled])')
+    );
+    if (focusables.length > 0) {
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
   const key = e.key.toLowerCase();
   if (key === 'p' || e.key === 'Escape') {
@@ -1862,23 +2121,33 @@ window.addEventListener('keydown', (e) => {
   }
   if (state.paused || state.ended) return;
 
-  if (e.code === 'Space' && state.level === 2) {
+  const onButton =
+    document.activeElement && document.activeElement.tagName === 'BUTTON';
+
+  if (e.code === 'Space' && state.level === 2 && !onButton) {
     e.preventDefault();
     toggleSplitter();
   } else if (e.key === '1' || e.key === '2' || e.key === '3') {
     const idx = Number(e.key) - 1;
     if (state.mirrors[idx]) {
+      e.preventDefault();
       state.selectedMirrorIdx = idx;
       rotateMirror(state.mirrors[idx]);
     }
   } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-    e.preventDefault();
-    state.selectedMirrorIdx = (state.selectedMirrorIdx + 1) % state.mirrors.length;
+    if (state.mirrors.length > 0) {
+      e.preventDefault();
+      state.selectedMirrorIdx = (state.selectedMirrorIdx + 1) % state.mirrors.length;
+      updateHUD();
+    }
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    state.selectedMirrorIdx =
-      (state.selectedMirrorIdx - 1 + state.mirrors.length) % state.mirrors.length;
-  } else if (e.key === 'Enter' || key === 'e') {
+    if (state.mirrors.length > 0) {
+      e.preventDefault();
+      state.selectedMirrorIdx =
+        (state.selectedMirrorIdx - 1 + state.mirrors.length) % state.mirrors.length;
+      updateHUD();
+    }
+  } else if ((e.key === 'Enter' && !onButton) || key === 'e') {
     e.preventDefault();
     rotateMirror(state.mirrors[state.selectedMirrorIdx]);
   }
@@ -1887,42 +2156,81 @@ window.addEventListener('keydown', (e) => {
 // UI Button Bindings
 function syncAudioButtons() {
   const label = AudioEngine.enabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
-  $('menuAudioBtn').textContent = label;
-  $('audioBtn').textContent = AudioEngine.enabled ? '🔊 Sound' : '🔇 Muted';
+  setText('menuAudioBtn', label);
+  setText('audioBtn', AudioEngine.enabled ? '🔊 Sound' : '🔇 Muted');
+
+  const muted = String(!AudioEngine.enabled);
+  const menuAudioBtn = $('menuAudioBtn');
+  if (menuAudioBtn) menuAudioBtn.setAttribute('aria-pressed', muted);
+  const audioBtn = $('audioBtn');
+  if (audioBtn) {
+    audioBtn.setAttribute('aria-pressed', muted);
+    audioBtn.setAttribute('aria-label', AudioEngine.enabled ? 'Mute sound' : 'Unmute sound');
+  }
 }
 
 function toggleAudio() {
   AudioEngine.enabled = !AudioEngine.enabled;
+  writeMutedPreference(!AudioEngine.enabled);
   syncAudioButtons();
   if (AudioEngine.enabled) AudioEngine.playMirrorRotate();
 }
 
-$('playBtn').onclick = () => startLevel(1);
-$('menuLevel1Btn').onclick = () => startLevel(1);
-$('menuLevel2Btn').onclick = () => startLevel(2);
-$('menuAudioBtn').onclick = toggleAudio;
+onClick('playBtn', () => startLevel(1));
+onClick('menuLevel1Btn', () => startLevel(1));
+onClick('menuLevel2Btn', () => startLevel(2));
+onClick('menuAudioBtn', toggleAudio);
 
-$('audioBtn').onclick = toggleAudio;
-$('rotateSelectedBtn').onclick = () => rotateMirror(state.mirrors[state.selectedMirrorIdx]);
-$('splitterBtn').onclick = toggleSplitter;
-$('restartBtn').onclick = restartLevel;
-$('pauseBtn').onclick = togglePause;
-$('menuBtn').onclick = showMenu;
+onClick('audioBtn', toggleAudio);
+onClick('rotateSelectedBtn', () => rotateMirror(state.mirrors[state.selectedMirrorIdx]));
+onClick('splitterBtn', toggleSplitter);
+onClick('restartBtn', restartLevel);
+onClick('pauseBtn', togglePause);
+onClick('menuBtn', showMenu);
 
 // ============================================================================
 // MAIN ANIMATION LOOP
 // ============================================================================
-let lastTimestamp = performance.now();
+let lastTimestamp = 0;
+let rafId = 0;
+
 function frame(now) {
-  const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
+  rafId = 0;
+  if (!ctx || !menuCtx || document.hidden) return;
+  if (!lastTimestamp) lastTimestamp = now;
+  const rawDt = (now - lastTimestamp) / 1000;
+  const dt = Number.isFinite(rawDt) ? Math.max(0, Math.min(rawDt, 0.05)) : 0;
   lastTimestamp = now;
   update(dt);
   draw();
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
 }
+
+function startLoop() {
+  if (!ctx || !menuCtx || rafId || document.hidden) return;
+  lastTimestamp = performance.now();
+  rafId = requestAnimationFrame(frame);
+}
+
+function stopLoop() {
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopLoop();
+  } else {
+    lastTimestamp = performance.now();
+    startLoop();
+  }
+});
 
 window.addEventListener('resize', syncCanvasDPR);
 syncCanvasDPR();
+watchDPRChanges();
 syncAudioButtons();
 showMenu();
-requestAnimationFrame(frame);
+startLoop();
