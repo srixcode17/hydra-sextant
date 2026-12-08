@@ -19,10 +19,35 @@ let canvasDPR = 1;
 function syncCanvasDPR() {
   if (!canvas || !menuCanvas) return;
   canvasDPR = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(LOGICAL_W * canvasDPR);
-  canvas.height = Math.round(LOGICAL_H * canvasDPR);
-  menuCanvas.width = Math.round(MENU_W * canvasDPR);
-  menuCanvas.height = Math.round(MENU_H * canvasDPR);
+  const nextW = Math.round(LOGICAL_W * canvasDPR);
+  const nextH = Math.round(LOGICAL_H * canvasDPR);
+  if (canvas.width !== nextW || canvas.height !== nextH) {
+    canvas.width = nextW;
+    canvas.height = nextH;
+  }
+  const nextMenuW = Math.round(MENU_W * canvasDPR);
+  const nextMenuH = Math.round(MENU_H * canvasDPR);
+  if (menuCanvas.width !== nextMenuW || menuCanvas.height !== nextMenuH) {
+    menuCanvas.width = nextMenuW;
+    menuCanvas.height = nextMenuH;
+  }
+}
+
+let dprMediaQuery = null;
+function watchDPRChanges() {
+  if (!window.matchMedia) return;
+  if (dprMediaQuery && dprMediaQuery.removeEventListener) {
+    dprMediaQuery.removeEventListener('change', onDPRChange);
+  }
+  dprMediaQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  if (dprMediaQuery.addEventListener) {
+    dprMediaQuery.addEventListener('change', onDPRChange, { once: true });
+  }
+}
+
+function onDPRChange() {
+  syncCanvasDPR();
+  watchDPRChanges();
 }
 
 const GRID = 9;
@@ -2205,6 +2230,7 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('resize', syncCanvasDPR);
 syncCanvasDPR();
+watchDPRChanges();
 syncAudioButtons();
 showMenu();
 startLoop();
