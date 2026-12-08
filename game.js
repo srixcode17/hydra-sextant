@@ -180,16 +180,45 @@ const LEVELS = {
 // ============================================================================
 // PROCEDURAL WEB AUDIO ENGINE (Zero external audio dependencies)
 // ============================================================================
+const AUDIO_STORAGE_KEY = 'hydra_sextant_muted';
+
+function readMutedPreference() {
+  try {
+    return window.localStorage && window.localStorage.getItem(AUDIO_STORAGE_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+function writeMutedPreference(muted) {
+  try {
+    if (window.localStorage) {
+      window.localStorage.setItem(AUDIO_STORAGE_KEY, muted ? '1' : '0');
+    }
+  } catch (_) {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
 const AudioEngine = {
   ctx: null,
-  enabled: true,
+  enabled: !readMutedPreference(),
   lastFlowSound: 0,
 
   ensure() {
     if (!this.enabled) return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+    }
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (AC) {
+        try {
+          this.ctx = new AC();
+        } catch (_) {
+          return null;
+        }
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -2101,10 +2130,20 @@ function syncAudioButtons() {
   const label = AudioEngine.enabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
   setText('menuAudioBtn', label);
   setText('audioBtn', AudioEngine.enabled ? '🔊 Sound' : '🔇 Muted');
+
+  const muted = String(!AudioEngine.enabled);
+  const menuAudioBtn = $('menuAudioBtn');
+  if (menuAudioBtn) menuAudioBtn.setAttribute('aria-pressed', muted);
+  const audioBtn = $('audioBtn');
+  if (audioBtn) {
+    audioBtn.setAttribute('aria-pressed', muted);
+    audioBtn.setAttribute('aria-label', AudioEngine.enabled ? 'Mute sound' : 'Unmute sound');
+  }
 }
 
 function toggleAudio() {
   AudioEngine.enabled = !AudioEngine.enabled;
+  writeMutedPreference(!AudioEngine.enabled);
   syncAudioButtons();
   if (AudioEngine.enabled) AudioEngine.playMirrorRotate();
 }
