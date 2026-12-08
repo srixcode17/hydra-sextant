@@ -339,9 +339,20 @@ function targetMirrorAngle(orientation) {
 // ============================================================================
 // LEVEL INITIALIZATION & SCREEN MANAGEMENT
 // ============================================================================
+let activePointerStart = null;
+
+function resetTransientInteraction() {
+  activePointerStart = null;
+  state.hoveredMirrorIdx = -1;
+  state.hoveredSplitter = false;
+  if (canvas) canvas.style.cursor = 'crosshair';
+}
+
 function showMenu() {
   state.screen = 'menu';
   state.paused = false;
+  state.ended = false;
+  resetTransientInteraction();
   setHidden('menuScreen', false);
   setHidden('gameShell', true);
   setHidden('overlay', true);
@@ -361,15 +372,14 @@ function startLevel(levelNum) {
   state.splitSide = 'left';
   state.splitAngle = 0;
   state.selectedMirrorIdx = 0;
-  state.hoveredMirrorIdx = -1;
-  state.hoveredSplitter = false;
+  resetTransientInteraction();
   state.wasBlocked = false;
   state.particles = [];
   state.ripples = [];
   state.completedA = false;
   state.completedB = false;
   state.sparkleTimer = 0;
-  state.gatePulseTimer = 0;
+  state.gatePulseTimer = 0.85;
   state.flowTime = 0;
 
   state.mirrors = cfg.mirrors.map((m) => ({
@@ -545,6 +555,7 @@ function toggleSplitter() {
 function togglePause() {
   if (state.screen !== 'playing' || state.ended) return;
   state.paused = !state.paused;
+  resetTransientInteraction();
   document.body.classList.toggle('paused', state.paused);
   setText('pauseBtn', state.paused ? '▶ Resume' : 'Ⅱ Pause');
 
@@ -1817,8 +1828,6 @@ function drawDustAndMist() {
 // ============================================================================
 // INPUT HANDLERS (Unified Mouse/Touch Pointer & Full Keyboard Support)
 // ============================================================================
-let activePointerStart = null;
-
 function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
   return {
