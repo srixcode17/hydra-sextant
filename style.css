@@ -428,6 +428,12 @@ body {
   transition: filter 0.2s ease;
 }
 
+#gameCanvas:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(77, 240, 255, 0.3);
+}
+
 .paused #gameCanvas {
   filter: brightness(0.55);
 }
