@@ -28,9 +28,10 @@ An ancient civilization constructed enormous aqueduct systems across a braided d
 - **HUD / Menu Buttons**: `Sound`, `Rotate`, `Sluice` (Level 2), `Restart`, `Pause` / `Resume`, and `Menu`.
 
 ### Keyboard
+- `Tab`: Move keyboard focus between HUD controls and the puzzle board.
 - `1`, `2`, `3`: Select and rotate Mirror `M1`, `M2`, or `M3`.
 - `ArrowLeft` / `ArrowUp` / `ArrowRight` / `ArrowDown`: Cycle selected mirror.
-- `Enter` or `E`: Rotate the currently selected mirror.
+- `Enter` or `E`: Rotate the currently selected mirror (when not focused on a HUD button).
 - `Space`: Toggle the central sluice (`LEFT` ↔ `RIGHT`) in Level 2.
 - `R`: Restart the current level.
 - `P` or `Escape`: Pause / Resume the game.
@@ -43,6 +44,8 @@ hydra_sextant_web/
 ├── style.css
 ├── game.js
 ├── README.md
+├── tests/
+│   └── validate.mjs
 └── assets/
     ├── backgrounds/
     │   └── delta_mist.svg
@@ -65,6 +68,16 @@ No build step or package manager is required.
    python -m http.server 8080
    ```
 2. Open `http://localhost:8080` in a modern browser.
+
+## Validation
+
+Run the zero-dependency validation script with Node.js (v18+):
+
+```sh
+node tests/validate.mjs
+```
+
+This checks `game.js` syntax, verifies every asset referenced by `index.html`, `style.css`, and `game.js` exists, and validates `9×9` grid bounds and Level 1–2 routing solutions.
 
 ## Technical Details
 
