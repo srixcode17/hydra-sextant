@@ -1954,7 +1954,8 @@ function frame(now) {
   rafId = 0;
   if (!ctx || !menuCtx || document.hidden) return;
   if (!lastTimestamp) lastTimestamp = now;
-  const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
+  const rawDt = (now - lastTimestamp) / 1000;
+  const dt = Number.isFinite(rawDt) ? Math.max(0, Math.min(rawDt, 0.05)) : 0;
   lastTimestamp = now;
   update(dt);
   draw();
