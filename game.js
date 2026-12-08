@@ -1470,6 +1470,15 @@ function drawFlow() {
     ctx.beginPath();
     ctx.arc(dc.x, dc.y, 16 + Math.sin(state.pulse * 3) * 3, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(dc.x - 5, dc.y - 5);
+    ctx.lineTo(dc.x + 5, dc.y + 5);
+    ctx.moveTo(dc.x + 5, dc.y - 5);
+    ctx.lineTo(dc.x - 5, dc.y + 5);
+    ctx.stroke();
     ctx.restore();
   }
 }
