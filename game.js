@@ -1943,18 +1943,44 @@ onClick('menuBtn', showMenu);
 // ============================================================================
 // MAIN ANIMATION LOOP
 // ============================================================================
-let lastTimestamp = performance.now();
+let lastTimestamp = 0;
+let rafId = 0;
+
 function frame(now) {
-  if (!ctx || !menuCtx) return;
+  rafId = 0;
+  if (!ctx || !menuCtx || document.hidden) return;
+  if (!lastTimestamp) lastTimestamp = now;
   const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
   lastTimestamp = now;
   update(dt);
   draw();
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
 }
+
+function startLoop() {
+  if (!ctx || !menuCtx || rafId || document.hidden) return;
+  lastTimestamp = performance.now();
+  rafId = requestAnimationFrame(frame);
+}
+
+function stopLoop() {
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopLoop();
+  } else {
+    lastTimestamp = performance.now();
+    startLoop();
+  }
+});
 
 window.addEventListener('resize', syncCanvasDPR);
 syncCanvasDPR();
 syncAudioButtons();
 showMenu();
-if (ctx && menuCtx) requestAnimationFrame(frame);
+startLoop();
