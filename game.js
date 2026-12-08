@@ -6,9 +6,9 @@
 // ============================================================================
 
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas ? canvas.getContext('2d') : null;
 const menuCanvas = document.getElementById('menuCanvas');
-const menuCtx = menuCanvas.getContext('2d');
+const menuCtx = menuCanvas ? menuCanvas.getContext('2d') : null;
 
 const LOGICAL_W = 900;
 const LOGICAL_H = 500;
@@ -17,6 +17,7 @@ const MENU_H = 720;
 let canvasDPR = 1;
 
 function syncCanvasDPR() {
+  if (!canvas || !menuCanvas) return;
   canvasDPR = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(LOGICAL_W * canvasDPR);
   canvas.height = Math.round(LOGICAL_H * canvasDPR);
@@ -282,6 +283,21 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+function setText(id, text) {
+  const el = $(id);
+  if (el) el.textContent = text;
+}
+
+function setHidden(id, hidden) {
+  const el = $(id);
+  if (el) el.hidden = hidden;
+}
+
+function onClick(id, handler) {
+  const el = $(id);
+  if (el) el.onclick = handler;
+}
+
 // ============================================================================
 // GRID & COORDINATE HELPERS
 // ============================================================================
@@ -325,14 +341,15 @@ function targetMirrorAngle(orientation) {
 function showMenu() {
   state.screen = 'menu';
   state.paused = false;
-  $('menuScreen').hidden = false;
-  $('gameShell').hidden = true;
-  $('overlay').hidden = true;
+  setHidden('menuScreen', false);
+  setHidden('gameShell', true);
+  setHidden('overlay', true);
   document.body.classList.remove('paused');
 }
 
 function startLevel(levelNum) {
   const cfg = LEVELS[levelNum];
+  if (!cfg) return;
   state.screen = 'playing';
   state.level = levelNum;
   state.time = cfg.timeLimit;
@@ -364,25 +381,28 @@ function startLevel(levelNum) {
   state.floodgates = cfg.floodgates.map((g) => ({ ...g, hit: false }));
   state.chutes = cfg.chutes.map((c) => ({ ...c }));
 
-  $('menuScreen').hidden = true;
-  $('gameShell').hidden = false;
-  $('overlay').hidden = true;
+  setHidden('menuScreen', true);
+  setHidden('gameShell', false);
+  setHidden('overlay', true);
   document.body.classList.remove('paused');
 
-  $('chapterSubtitle').textContent = cfg.chapter;
-  $('levelLabel').textContent = cfg.pill;
-  $('objectiveText').textContent = cfg.objective;
-  $('hintText').textContent = cfg.hint;
-  $('pauseBtn').textContent = 'Ⅱ Pause';
+  setText('chapterSubtitle', cfg.chapter);
+  setText('levelLabel', cfg.pill);
+  setText('objectiveText', cfg.objective);
+  setText('hintText', cfg.hint);
+  setText('pauseBtn', 'Ⅱ Pause');
 
   const hasSplitter = Boolean(cfg.splitter);
-  $('splitterHint').hidden = !hasSplitter;
-  $('splitterBtn').hidden = !hasSplitter;
+  setHidden('splitterHint', !hasSplitter);
+  setHidden('splitterBtn', !hasSplitter);
 
-  $('meters').innerHTML =
-    levelNum === 1
-      ? meterHTML('CHUTE A', 'fillA')
-      : meterHTML('CHUTE A', 'fillA') + meterHTML('CHUTE B', 'fillB');
+  const metersEl = $('meters');
+  if (metersEl) {
+    metersEl.innerHTML =
+      levelNum === 1
+        ? meterHTML('CHUTE A', 'fillA')
+        : meterHTML('CHUTE A', 'fillA') + meterHTML('CHUTE B', 'fillB');
+  }
 
   traceRoute();
   updateHUD();
@@ -524,7 +544,7 @@ function togglePause() {
   if (state.screen !== 'playing' || state.ended) return;
   state.paused = !state.paused;
   document.body.classList.toggle('paused', state.paused);
-  $('pauseBtn').textContent = state.paused ? '▶ Resume' : 'Ⅱ Pause';
+  setText('pauseBtn', state.paused ? '▶ Resume' : 'Ⅱ Pause');
 
   if (state.paused) {
     showModal({
@@ -538,7 +558,7 @@ function togglePause() {
       secondaryAction: restartLevel
     });
   } else {
-    $('overlay').hidden = true;
+    setHidden('overlay', true);
   }
 }
 
@@ -595,27 +615,32 @@ function triggerLose() {
 }
 
 function showModal({ emblem, kicker, title, text, primaryText, primaryAction, secondaryText, secondaryAction }) {
-  $('modalEmblem').textContent = emblem;
-  $('modalKicker').textContent = kicker;
-  $('modalTitle').textContent = title;
-  $('modalText').textContent = text;
+  setText('modalEmblem', emblem);
+  setText('modalKicker', kicker);
+  setText('modalTitle', title);
+  setText('modalText', text);
 
   const primaryBtn = $('modalPrimaryBtn');
-  primaryBtn.textContent = primaryText;
-  primaryBtn.onclick = primaryAction;
-
-  const secondaryBtn = $('modalSecondaryBtn');
-  if (secondaryText) {
-    secondaryBtn.hidden = false;
-    secondaryBtn.textContent = secondaryText;
-    secondaryBtn.onclick = secondaryAction;
-  } else {
-    secondaryBtn.hidden = true;
+  if (primaryBtn) {
+    primaryBtn.textContent = primaryText;
+    primaryBtn.onclick = primaryAction;
   }
 
-  $('modalMenuBtn').onclick = showMenu;
-  $('overlay').hidden = false;
-  primaryBtn.focus();
+  const secondaryBtn = $('modalSecondaryBtn');
+  if (secondaryBtn) {
+    if (secondaryText) {
+      secondaryBtn.hidden = false;
+      secondaryBtn.textContent = secondaryText;
+      secondaryBtn.onclick = secondaryAction;
+    } else {
+      secondaryBtn.hidden = true;
+      secondaryBtn.onclick = null;
+    }
+  }
+
+  onClick('modalMenuBtn', showMenu);
+  setHidden('overlay', false);
+  if (primaryBtn) primaryBtn.focus();
 }
 
 // ============================================================================
@@ -623,11 +648,17 @@ function showModal({ emblem, kicker, title, text, primaryText, primaryAction, se
 // ============================================================================
 function updateHUD() {
   const t = Math.max(0, Math.ceil(state.time));
-  $('timer').textContent = formatTime(state.time);
-  $('timer').parentElement.classList.toggle('urgent', t <= 15 && !state.ended);
+  const timerEl = $('timer');
+  if (timerEl) {
+    timerEl.textContent = formatTime(state.time);
+    if (timerEl.parentElement) {
+      timerEl.parentElement.classList.toggle('urgent', t <= 15 && !state.ended);
+    }
+  }
 
   const statusEl = $('statusText');
   const badgeEl = $('routeBadge');
+  if (!statusEl || !badgeEl) return;
 
   if (state.blocked) {
     statusEl.className = 'status-text warning';
@@ -1887,8 +1918,8 @@ window.addEventListener('keydown', (e) => {
 // UI Button Bindings
 function syncAudioButtons() {
   const label = AudioEngine.enabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
-  $('menuAudioBtn').textContent = label;
-  $('audioBtn').textContent = AudioEngine.enabled ? '🔊 Sound' : '🔇 Muted';
+  setText('menuAudioBtn', label);
+  setText('audioBtn', AudioEngine.enabled ? '🔊 Sound' : '🔇 Muted');
 }
 
 function toggleAudio() {
@@ -1897,23 +1928,24 @@ function toggleAudio() {
   if (AudioEngine.enabled) AudioEngine.playMirrorRotate();
 }
 
-$('playBtn').onclick = () => startLevel(1);
-$('menuLevel1Btn').onclick = () => startLevel(1);
-$('menuLevel2Btn').onclick = () => startLevel(2);
-$('menuAudioBtn').onclick = toggleAudio;
+onClick('playBtn', () => startLevel(1));
+onClick('menuLevel1Btn', () => startLevel(1));
+onClick('menuLevel2Btn', () => startLevel(2));
+onClick('menuAudioBtn', toggleAudio);
 
-$('audioBtn').onclick = toggleAudio;
-$('rotateSelectedBtn').onclick = () => rotateMirror(state.mirrors[state.selectedMirrorIdx]);
-$('splitterBtn').onclick = toggleSplitter;
-$('restartBtn').onclick = restartLevel;
-$('pauseBtn').onclick = togglePause;
-$('menuBtn').onclick = showMenu;
+onClick('audioBtn', toggleAudio);
+onClick('rotateSelectedBtn', () => rotateMirror(state.mirrors[state.selectedMirrorIdx]));
+onClick('splitterBtn', toggleSplitter);
+onClick('restartBtn', restartLevel);
+onClick('pauseBtn', togglePause);
+onClick('menuBtn', showMenu);
 
 // ============================================================================
 // MAIN ANIMATION LOOP
 // ============================================================================
 let lastTimestamp = performance.now();
 function frame(now) {
+  if (!ctx || !menuCtx) return;
   const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
   lastTimestamp = now;
   update(dt);
@@ -1925,4 +1957,4 @@ window.addEventListener('resize', syncCanvasDPR);
 syncCanvasDPR();
 syncAudioButtons();
 showMenu();
-requestAnimationFrame(frame);
+if (ctx && menuCtx) requestAnimationFrame(frame);
