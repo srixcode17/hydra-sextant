@@ -1840,7 +1840,7 @@ function drawChute(chute) {
   ctx.fillStyle = isComplete ? COLORS.goldBright : '#E1CE8B';
   ctx.font = '600 9px Cinzel, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(chute.name, c.x, c.y + 29);
+  ctx.fillText(`${chute.name} · ${Math.round(fillPct)}%`, c.x, c.y + 29);
 }
 
 function drawHazards() {
