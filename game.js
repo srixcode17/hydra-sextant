@@ -741,6 +741,17 @@ function updateHUD() {
   if (state.level === 2) {
     updateMeter('fillB', state.fillB, !state.blocked && state.target === 'B');
   }
+
+  const selMirror = state.mirrors[state.selectedMirrorIdx];
+  const rotateBtn = $('rotateSelectedBtn');
+  if (rotateBtn && selMirror) {
+    const glyph = selMirror.orientation === 'slash' ? '/' : '\\';
+    rotateBtn.textContent = `↻ Rotate ${selMirror.label}`;
+    rotateBtn.setAttribute(
+      'aria-label',
+      `Rotate selected mirror ${selMirror.label} (${glyph})`
+    );
+  }
 }
 
 // ============================================================================
@@ -1526,6 +1537,15 @@ function drawMirror(m, idx) {
   ctx.beginPath();
   ctx.arc(c.x, c.y, 23, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (isSelected) {
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(244, 220, 139, 0.75)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 26.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 
   // Rotating brass & reflective crystal mirror assembly
@@ -1965,12 +1985,14 @@ window.addEventListener('keydown', (e) => {
     if (state.mirrors.length > 0) {
       e.preventDefault();
       state.selectedMirrorIdx = (state.selectedMirrorIdx + 1) % state.mirrors.length;
+      updateHUD();
     }
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
     if (state.mirrors.length > 0) {
       e.preventDefault();
       state.selectedMirrorIdx =
         (state.selectedMirrorIdx - 1 + state.mirrors.length) % state.mirrors.length;
+      updateHUD();
     }
   } else if ((e.key === 'Enter' && !onButton) || key === 'e') {
     e.preventDefault();
