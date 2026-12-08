@@ -752,6 +752,17 @@ function updateHUD() {
       `Rotate selected mirror ${selMirror.label} (${glyph})`
     );
   }
+
+  const splitterBtn = $('splitterBtn');
+  if (splitterBtn && !splitterBtn.hidden) {
+    const sideLabel = state.splitSide === 'left' ? 'L' : 'R';
+    splitterBtn.textContent = `⇄ Sluice: ${sideLabel}`;
+    splitterBtn.setAttribute('aria-pressed', String(state.splitSide === 'right'));
+    splitterBtn.setAttribute(
+      'aria-label',
+      `Toggle central sluice (currently ${state.splitSide.toUpperCase()})`
+    );
+  }
 }
 
 // ============================================================================
