@@ -484,7 +484,7 @@ function meterHTML(name, key) {
         <span>${name}</span>
         <b id="${key}Value">0%</b>
       </div>
-      <div class="meter-track">
+      <div class="meter-track" id="${key}Track" role="progressbar" aria-label="${name} fill" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="meter-fill" id="${key}Bar"></div>
       </div>
     </div>
@@ -791,9 +791,12 @@ function updateHUD() {
     const valEl = $(`${key}Value`);
     const barEl = $(`${key}Bar`);
     const cardEl = $(`${key}Card`);
+    const trackEl = $(`${key}Track`);
     if (!valEl || !barEl || !cardEl) return;
-    valEl.textContent = `${Math.round(value)}%`;
+    const rounded = Math.round(value);
+    valEl.textContent = `${rounded}%`;
     barEl.style.width = `${value}%`;
+    if (trackEl) trackEl.setAttribute('aria-valuenow', String(rounded));
     cardEl.classList.toggle('active-flow', isFlowing && value < 100);
     cardEl.classList.toggle('complete', value >= 100);
   };
