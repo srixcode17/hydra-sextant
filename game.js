@@ -49,6 +49,7 @@ const REDUCED_MOTION =
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const MAX_PARTICLES = 120;
+const MAX_RIPPLES = 24;
 const PARTICLE_STYLES = {
   water: { fill: '#4DF0FF', core: '#E8FFFF' },
   gold: { fill: '#D4AF37', core: '#FFF3B8' },
@@ -824,11 +825,7 @@ function update(dt) {
   state.splitAngle += (targetSplit - state.splitAngle) * Math.min(1, dt * 14);
 
   // Expanding ripples & lightweight particles
-  state.ripples = state.ripples.filter((r) => {
-    r.r += (r.maxR - r.r) * dt * 6;
-    r.alpha -= dt * 1.4;
-    return r.alpha > 0.02;
-  });
+  updateRipples(dt);
   updateParticles(dt);
 
   // Predictable sinusoidal patrol for moving shoals
@@ -894,6 +891,24 @@ function spawnBurst(x, y, count, styles, speedMin = 24, speedMax = 72, life = 0.
   }
 }
 
+function spawnRipple(x, y, r, maxR, alpha, color) {
+  if (state.ripples.length >= MAX_RIPPLES) {
+    state.ripples.shift();
+  }
+  state.ripples.push({ x, y, r, maxR, alpha, color });
+}
+
+function updateRipples(dt) {
+  for (let i = state.ripples.length - 1; i >= 0; i--) {
+    const r = state.ripples[i];
+    r.r += (r.maxR - r.r) * dt * 6;
+    r.alpha -= dt * 1.4;
+    if (r.alpha <= 0.02) {
+      state.ripples.splice(i, 1);
+    }
+  }
+}
+
 function updateParticles(dt) {
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const p = state.particles[i];
@@ -934,14 +949,14 @@ function drawParticles() {
 
 function onMirrorVisualFeedback(mirror) {
   const c = gridToScreen(mirror);
-  state.ripples.push({ x: c.x, y: c.y, r: 8, maxR: 36, alpha: 0.9, color: COLORS.gold });
-  state.ripples.push({ x: c.x, y: c.y, r: 4, maxR: 26, alpha: 0.75, color: COLORS.cyan });
+  spawnRipple(c.x, c.y, 8, 36, 0.9, COLORS.gold);
+  spawnRipple(c.x, c.y, 4, 26, 0.75, COLORS.cyan);
   spawnBurst(c.x, c.y, 8, ['gold', 'water'], 28, 66, 0.5);
 }
 
 function onSplitterVisualFeedback() {
   const c = gridToScreen(LEVELS[2].splitter);
-  state.ripples.push({ x: c.x, y: c.y, r: 10, maxR: 40, alpha: 0.95, color: COLORS.cyan });
+  spawnRipple(c.x, c.y, 10, 40, 0.95, COLORS.cyan);
   spawnBurst(c.x, c.y, 8, ['water', 'gold'], 26, 68, 0.55);
 }
 
@@ -949,8 +964,8 @@ function onChuteCompleteVisual(chuteId) {
   const chute = state.chutes.find((ch) => ch.id === chuteId);
   if (!chute) return;
   const c = gridToScreen(chute);
-  state.ripples.push({ x: c.x, y: c.y, r: 10, maxR: 46, alpha: 1, color: COLORS.goldBright });
-  state.ripples.push({ x: c.x, y: c.y, r: 6, maxR: 34, alpha: 0.9, color: COLORS.cyan });
+  spawnRipple(c.x, c.y, 10, 46, 1, COLORS.goldBright);
+  spawnRipple(c.x, c.y, 6, 34, 0.9, COLORS.cyan);
   spawnBurst(c.x, c.y, 16, ['water', 'gold'], 32, 92, 0.85);
 }
 
@@ -992,7 +1007,7 @@ function updateEnvironmentalEffects(dt) {
     if (state.gatePulseTimer >= 0.9) {
       state.gatePulseTimer = 0;
       const dc = gridToScreen(state.disruptCell);
-      state.ripples.push({ x: dc.x, y: dc.y, r: 8, maxR: 30, alpha: 0.75, color: COLORS.amber });
+      spawnRipple(dc.x, dc.y, 8, 30, 0.75, COLORS.amber);
       spawnBurst(dc.x, dc.y, 5, ['sediment'], 16, 40, 0.55);
     }
   } else {
