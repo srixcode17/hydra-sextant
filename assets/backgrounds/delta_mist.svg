@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" fill="none">
+  <defs>
+    <radialGradient id="mistA" cx="50%" cy="20%" r="60%">
+      <stop offset="0%" stop-color="#4DF0FF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#061621" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mistB" cx="50%" cy="85%" r="55%">
+      <stop offset="0%" stop-color="#164B52" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#061621" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#mistA)"/>
+  <rect width="1280" height="720" fill="url(#mistB)"/>
+</svg>
