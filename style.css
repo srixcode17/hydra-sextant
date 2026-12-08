@@ -83,6 +83,8 @@ body {
   position: relative;
   z-index: 2;
   width: min(560px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   text-align: center;
   padding: clamp(28px, 3.4vw, 44px) clamp(24px, 3.2vw, 40px);
   border-radius: 18px;
@@ -515,6 +517,14 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
 button.primary {
   background: linear-gradient(135deg, #c99e2c, #f2d57e 55%, #d4af37);
   color: #0b1e2b;
@@ -553,6 +563,8 @@ button.ghost {
 
 .modal {
   width: min(460px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
   text-align: center;
   background: linear-gradient(145deg, #153647, #092330);
   border: 1px solid rgba(212, 175, 55, 0.45);
@@ -717,6 +729,19 @@ button.ghost {
   .modal-actions button {
     min-height: 44px;
     flex: 1 1 130px;
+  }
+}
+
+@media (max-height: 600px) {
+  .game-shell {
+    padding: 6px 12px;
+    gap: 4px;
+  }
+  .topbar {
+    padding: 2px 2px 6px;
+  }
+  .board-topline {
+    display: none;
   }
 }
 
