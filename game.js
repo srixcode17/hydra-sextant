@@ -698,20 +698,29 @@ function updateHUD() {
     statusEl.className = 'status-text warning';
     badgeEl.className = 'route-badge disrupted';
     if (state.blockReason === 'floodgate') {
-      statusEl.textContent = 'FLOODGATE BLOCKED — Rotate a mirror to chart around the silted gate.';
+      statusEl.textContent = state.level === 2
+        ? 'FLOODGATE BLOCKED — Rotate a mirror or toggle the sluice to bypass the silted gate.'
+        : 'FLOODGATE BLOCKED — Rotate a mirror to chart around the silted gate.';
       badgeEl.textContent = 'GATE BLOCKED';
     } else if (state.blockReason === 'loop') {
       statusEl.textContent = 'CURRENT LOOP DETECTED — Realign mirrors to open an exit.';
       badgeEl.textContent = 'LOOPED';
     } else {
-      statusEl.textContent = 'CURRENT DISRUPTED — Moving shoal intersecting the waterway.';
+      statusEl.textContent = 'CURRENT DISRUPTED — Moving shoal intersecting the lane; wait for it to pass or reroute.';
       badgeEl.textContent = 'CURRENT DISRUPTED';
     }
   } else if (state.target) {
     statusEl.className = 'status-text active';
     badgeEl.className = 'route-badge flowing';
-    statusEl.textContent = `Current flowing cleanly into Chute ${state.target}.`;
-    badgeEl.textContent = `CHUTE ${state.target} ACTIVE`;
+    const targetFill = state.target === 'A' ? state.fillA : state.fillB;
+    if (state.level === 2 && targetFill >= 100) {
+      const other = state.target === 'A' ? 'B' : 'A';
+      statusEl.textContent = `Chute ${state.target} is full (100%) — toggle the sluice (Space) to fill Chute ${other}.`;
+      badgeEl.textContent = `CHUTE ${state.target} FULL`;
+    } else {
+      statusEl.textContent = `Current flowing cleanly into Chute ${state.target}.`;
+      badgeEl.textContent = `CHUTE ${state.target} ACTIVE`;
+    }
   } else if (state.blockReason === 'bounds') {
     statusEl.className = 'status-text';
     badgeEl.className = 'route-badge';
