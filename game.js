@@ -340,6 +340,7 @@ function targetMirrorAngle(orientation) {
 // LEVEL INITIALIZATION & SCREEN MANAGEMENT
 // ============================================================================
 let activePointerStart = null;
+let lastFocusedBeforeModal = null;
 
 function resetTransientInteraction() {
   activePointerStart = null;
@@ -349,14 +350,20 @@ function resetTransientInteraction() {
 }
 
 function showMenu() {
+  const wasPlaying = state.screen === 'playing';
   state.screen = 'menu';
   state.paused = false;
   state.ended = false;
+  lastFocusedBeforeModal = null;
   resetTransientInteraction();
   setHidden('menuScreen', false);
   setHidden('gameShell', true);
   setHidden('overlay', true);
   document.body.classList.remove('paused');
+  if (wasPlaying) {
+    const playBtn = $('playBtn');
+    if (playBtn) playBtn.focus();
+  }
 }
 
 function startLevel(levelNum) {
@@ -403,6 +410,8 @@ function startLevel(levelNum) {
   setText('objectiveText', cfg.objective);
   setText('hintText', cfg.hint);
   setText('pauseBtn', 'Ⅱ Pause');
+  const pauseBtn = $('pauseBtn');
+  if (pauseBtn) pauseBtn.setAttribute('aria-pressed', 'false');
 
   const hasSplitter = Boolean(cfg.splitter);
   setHidden('splitterHint', !hasSplitter);
@@ -558,6 +567,8 @@ function togglePause() {
   resetTransientInteraction();
   document.body.classList.toggle('paused', state.paused);
   setText('pauseBtn', state.paused ? '▶ Resume' : 'Ⅱ Pause');
+  const pauseBtn = $('pauseBtn');
+  if (pauseBtn) pauseBtn.setAttribute('aria-pressed', String(state.paused));
 
   if (state.paused) {
     showModal({
@@ -572,6 +583,12 @@ function togglePause() {
     });
   } else {
     setHidden('overlay', true);
+    if (lastFocusedBeforeModal && lastFocusedBeforeModal.isConnected) {
+      lastFocusedBeforeModal.focus();
+    } else if (pauseBtn) {
+      pauseBtn.focus();
+    }
+    lastFocusedBeforeModal = null;
   }
 }
 
@@ -628,6 +645,10 @@ function triggerLose() {
 }
 
 function showModal({ emblem, kicker, title, text, primaryText, primaryAction, secondaryText, secondaryAction }) {
+  const overlayEl = $('overlay');
+  if (overlayEl && overlayEl.hidden) {
+    lastFocusedBeforeModal = document.activeElement;
+  }
   setText('modalEmblem', emblem);
   setText('modalKicker', kicker);
   setText('modalTitle', title);
@@ -1892,6 +1913,25 @@ canvas.addEventListener('pointercancel', () => {
 
 window.addEventListener('keydown', (e) => {
   if (state.screen !== 'playing') return;
+
+  const overlayEl = $('overlay');
+  if (overlayEl && !overlayEl.hidden && e.key === 'Tab') {
+    const focusables = Array.from(
+      overlayEl.querySelectorAll('button:not([hidden]):not([disabled])')
+    );
+    if (focusables.length > 0) {
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
 
   const key = e.key.toLowerCase();
   if (key === 'p' || e.key === 'Escape') {
