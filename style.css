@@ -12,7 +12,7 @@
   --stone: #c9b99a;
   --silt: #7a6855;
   --amber: #e6a95a;
-  --muted: #8fb0bc;
+  --muted: #a1c2ce;
   --line: rgba(212, 175, 55, 0.3);
 }
 
@@ -370,7 +370,7 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 4px 4px;
-  color: #bfa85f;
+  color: #d2bc74;
   font-size: 9px;
   letter-spacing: 1.8px;
   flex-shrink: 0;
@@ -380,7 +380,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #82a3af;
+  color: #9bbbc7;
   letter-spacing: 1px;
 }
 
@@ -439,7 +439,7 @@ body {
 }
 
 .board-bottomline {
-  color: #88a7b2;
+  color: #a2c1cc;
   letter-spacing: 0.8px;
 }
 
@@ -477,7 +477,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  color: #93adb6;
+  color: #a7c2cc;
   font-size: 10px;
   letter-spacing: 0.8px;
 }
