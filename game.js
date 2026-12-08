@@ -1933,6 +1933,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+
   const key = e.key.toLowerCase();
   if (key === 'p' || e.key === 'Escape') {
     e.preventDefault();
@@ -1946,23 +1948,31 @@ window.addEventListener('keydown', (e) => {
   }
   if (state.paused || state.ended) return;
 
-  if (e.code === 'Space' && state.level === 2) {
+  const onButton =
+    document.activeElement && document.activeElement.tagName === 'BUTTON';
+
+  if (e.code === 'Space' && state.level === 2 && !onButton) {
     e.preventDefault();
     toggleSplitter();
   } else if (e.key === '1' || e.key === '2' || e.key === '3') {
     const idx = Number(e.key) - 1;
     if (state.mirrors[idx]) {
+      e.preventDefault();
       state.selectedMirrorIdx = idx;
       rotateMirror(state.mirrors[idx]);
     }
   } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-    e.preventDefault();
-    state.selectedMirrorIdx = (state.selectedMirrorIdx + 1) % state.mirrors.length;
+    if (state.mirrors.length > 0) {
+      e.preventDefault();
+      state.selectedMirrorIdx = (state.selectedMirrorIdx + 1) % state.mirrors.length;
+    }
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    state.selectedMirrorIdx =
-      (state.selectedMirrorIdx - 1 + state.mirrors.length) % state.mirrors.length;
-  } else if (e.key === 'Enter' || key === 'e') {
+    if (state.mirrors.length > 0) {
+      e.preventDefault();
+      state.selectedMirrorIdx =
+        (state.selectedMirrorIdx - 1 + state.mirrors.length) % state.mirrors.length;
+    }
+  } else if ((e.key === 'Enter' && !onButton) || key === 'e') {
     e.preventDefault();
     rotateMirror(state.mirrors[state.selectedMirrorIdx]);
   }
