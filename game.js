@@ -43,10 +43,20 @@ const COLORS = {
   amber: '#E6A95A'
 };
 
-const REDUCED_MOTION =
-  typeof window !== 'undefined' &&
-  window.matchMedia &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotionQuery =
+  typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+let REDUCED_MOTION = Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+if (reducedMotionQuery && reducedMotionQuery.addEventListener) {
+  reducedMotionQuery.addEventListener('change', (e) => {
+    REDUCED_MOTION = e.matches;
+    if (REDUCED_MOTION) {
+      state.particles = [];
+      state.ripples = [];
+    }
+  });
+}
 
 const MAX_PARTICLES = 120;
 const MAX_RIPPLES = 24;
@@ -791,17 +801,21 @@ function updateHUD() {
 // UPDATE LOOP (Delta-time driven)
 // ============================================================================
 function update(dt) {
-  state.pulse += dt * 2.2;
+  if (!REDUCED_MOTION) {
+    state.pulse += dt * 2.2;
 
-  // Ambient dust motes always drift gently
-  state.dustMotes.forEach((m) => {
-    m.x = (m.x + m.vx * dt) % LOGICAL_W;
-    m.y = (m.y + m.vy * dt + LOGICAL_H) % LOGICAL_H;
-  });
+    // Ambient dust motes always drift gently
+    state.dustMotes.forEach((m) => {
+      m.x = (m.x + m.vx * dt) % LOGICAL_W;
+      m.y = (m.y + m.vy * dt + LOGICAL_H) % LOGICAL_H;
+    });
+  }
 
   if (state.screen !== 'playing' || state.paused || state.ended) return;
 
-  state.flowTime += dt;
+  if (!REDUCED_MOTION) {
+    state.flowTime += dt;
+  }
 
   // Countdown timer
   state.time -= dt;
@@ -815,14 +829,23 @@ function update(dt) {
   // Smooth mirror rotation & click flash decay
   state.mirrors.forEach((m) => {
     const target = targetMirrorAngle(m.orientation);
-    const diff = target - m.angle;
-    m.angle += diff * Math.min(1, dt * 16);
-    if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 2.8);
+    if (REDUCED_MOTION) {
+      m.angle = target;
+      m.flash = 0;
+    } else {
+      const diff = target - m.angle;
+      m.angle += diff * Math.min(1, dt * 16);
+      if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 2.8);
+    }
   });
 
   // Smooth sluice vane rotation
   const targetSplit = state.splitSide === 'left' ? 0 : Math.PI;
-  state.splitAngle += (targetSplit - state.splitAngle) * Math.min(1, dt * 14);
+  if (REDUCED_MOTION) {
+    state.splitAngle = targetSplit;
+  } else {
+    state.splitAngle += (targetSplit - state.splitAngle) * Math.min(1, dt * 14);
+  }
 
   // Expanding ripples & lightweight particles
   updateRipples(dt);
@@ -892,6 +915,7 @@ function spawnBurst(x, y, count, styles, speedMin = 24, speedMax = 72, life = 0.
 }
 
 function spawnRipple(x, y, r, maxR, alpha, color) {
+  if (REDUCED_MOTION) return;
   if (state.ripples.length >= MAX_RIPPLES) {
     state.ripples.shift();
   }
@@ -1466,15 +1490,17 @@ function drawFlow() {
       ctx.stroke();
       ctx.restore();
 
-      for (let k = 0; k < 2; k++) {
-        const f = (t + i * 0.37 + k * 0.5) % 1;
-        ctx.beginPath();
-        ctx.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#ECFFFF';
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = COLORS.cyan;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+      if (!REDUCED_MOTION) {
+        for (let k = 0; k < 2; k++) {
+          const f = (t + i * 0.37 + k * 0.5) % 1;
+          ctx.beginPath();
+          ctx.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ECFFFF';
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = COLORS.cyan;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
       }
     }
   } else if (state.disruptCell) {
