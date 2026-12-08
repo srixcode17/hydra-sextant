@@ -342,6 +342,13 @@ function targetMirrorAngle(orientation) {
 let activePointerStart = null;
 let lastFocusedBeforeModal = null;
 
+function setBoardControlsDisabled(disabled) {
+  ['rotateSelectedBtn', 'splitterBtn', 'pauseBtn'].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = disabled;
+  });
+}
+
 function resetTransientInteraction() {
   activePointerStart = null;
   state.hoveredMirrorIdx = -1;
@@ -412,6 +419,7 @@ function startLevel(levelNum) {
   setText('pauseBtn', 'Ⅱ Pause');
   const pauseBtn = $('pauseBtn');
   if (pauseBtn) pauseBtn.setAttribute('aria-pressed', 'false');
+  setBoardControlsDisabled(false);
 
   const hasSplitter = Boolean(cfg.splitter);
   setHidden('splitterHint', !hasSplitter);
@@ -605,6 +613,8 @@ function formatTime(seconds) {
 
 function triggerWin() {
   state.ended = true;
+  resetTransientInteraction();
+  setBoardControlsDisabled(true);
   AudioEngine.playVictory();
   const isL1 = state.level === 1;
   const timeLeft = formatTime(state.time);
@@ -628,6 +638,8 @@ function triggerWin() {
 
 function triggerLose() {
   state.ended = true;
+  resetTransientInteraction();
+  setBoardControlsDisabled(true);
   AudioEngine.playFailure();
   const progress = state.level === 1
     ? `Chute A reached ${Math.round(state.fillA)}%.`
