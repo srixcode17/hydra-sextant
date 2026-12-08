@@ -141,6 +141,7 @@ for (const lvlId of [1, 2]) {
 startLevel(1);
 state.hazards.forEach((h) => { h.x = 8; }); // move shoal aside to verify mirror routing
 rotateMirror(state.mirrors[0]); // M1: backslash -> slash
+rotateMirror(state.mirrors[1]); // M2: backslash -> slash
 assert.equal(state.target, 'A', 'Level 1 aligned mirrors should route to Chute A');
 assert.equal(state.blocked, false, 'Level 1 aligned route should not be blocked');
 
