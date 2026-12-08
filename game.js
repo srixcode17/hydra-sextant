@@ -1740,11 +1740,15 @@ function drawFloodgate(g) {
 
   // Pulsing warning outline & lock core when water hits the gate
   if (g.hit) {
+    const pulseAlpha = REDUCED_MOTION ? 0.9 : 0.65 + 0.35 * Math.sin(state.pulse * 4);
+    ctx.save();
+    ctx.globalAlpha = pulseAlpha;
     ctx.strokeStyle = COLORS.amber;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.roundRect(-20, -16, 40, 32, 5);
     ctx.stroke();
+    ctx.restore();
   }
 
   ctx.fillStyle = g.hit ? COLORS.amber : COLORS.goldBright;
