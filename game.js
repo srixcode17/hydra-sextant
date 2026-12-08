@@ -1870,7 +1870,9 @@ function drawDustAndMist() {
 // INPUT HANDLERS (Unified Mouse/Touch Pointer & Full Keyboard Support)
 // ============================================================================
 function getCanvasCoords(e) {
+  if (!canvas) return { mx: -1, my: -1 };
   const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { mx: -1, my: -1 };
   return {
     mx: ((e.clientX - rect.left) * LOGICAL_W) / rect.width,
     my: ((e.clientY - rect.top) * LOGICAL_H) / rect.height
@@ -1895,41 +1897,49 @@ function handleBoardActivation(mx, my) {
   }
 }
 
-canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse' || state.screen !== 'playing' || state.paused || state.ended) return;
-  const { mx, my } = getCanvasCoords(e);
-  const g = screenToGrid(mx, my);
-  state.hoveredMirrorIdx = state.mirrors.findIndex((m) => m.x === g.x && m.y === g.y);
+if (canvas) {
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || state.screen !== 'playing' || state.paused || state.ended) return;
+    const { mx, my } = getCanvasCoords(e);
+    const g = screenToGrid(mx, my);
+    state.hoveredMirrorIdx = state.mirrors.findIndex((m) => m.x === g.x && m.y === g.y);
 
-  const cfg = LEVELS[state.level];
-  if (cfg.splitter) {
-    const sp = gridToScreen(cfg.splitter);
-    state.hoveredSplitter = Math.hypot(mx - sp.x, my - sp.y) < 28;
-  } else {
+    const cfg = LEVELS[state.level];
+    if (cfg.splitter) {
+      const sp = gridToScreen(cfg.splitter);
+      state.hoveredSplitter = Math.hypot(mx - sp.x, my - sp.y) < 28;
+    } else {
+      state.hoveredSplitter = false;
+    }
+
+    canvas.style.cursor =
+      state.hoveredMirrorIdx !== -1 || state.hoveredSplitter ? 'pointer' : 'crosshair';
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    state.hoveredMirrorIdx = -1;
     state.hoveredSplitter = false;
-  }
+    canvas.style.cursor = 'crosshair';
+  });
 
-  canvas.style.cursor =
-    state.hoveredMirrorIdx !== -1 || state.hoveredSplitter ? 'pointer' : 'crosshair';
-});
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || state.screen !== 'playing' || state.paused || state.ended) return;
+    activePointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
 
-canvas.addEventListener('pointerdown', (e) => {
-  if (!e.isPrimary || state.screen !== 'playing' || state.paused || state.ended) return;
-  activePointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
-});
+  canvas.addEventListener('pointerup', (e) => {
+    if (!e.isPrimary || !activePointerStart || activePointerStart.id !== e.pointerId) return;
+    const dist = Math.hypot(e.clientX - activePointerStart.x, e.clientY - activePointerStart.y);
+    activePointerStart = null;
+    if (dist > 20 || state.screen !== 'playing' || state.paused || state.ended) return;
+    const { mx, my } = getCanvasCoords(e);
+    handleBoardActivation(mx, my);
+  });
 
-canvas.addEventListener('pointerup', (e) => {
-  if (!e.isPrimary || !activePointerStart || activePointerStart.id !== e.pointerId) return;
-  const dist = Math.hypot(e.clientX - activePointerStart.x, e.clientY - activePointerStart.y);
-  activePointerStart = null;
-  if (dist > 20 || state.screen !== 'playing' || state.paused || state.ended) return;
-  const { mx, my } = getCanvasCoords(e);
-  handleBoardActivation(mx, my);
-});
-
-canvas.addEventListener('pointercancel', () => {
-  activePointerStart = null;
-});
+  canvas.addEventListener('pointercancel', () => {
+    activePointerStart = null;
+  });
+}
 
 window.addEventListener('keydown', (e) => {
   if (state.screen !== 'playing') return;
